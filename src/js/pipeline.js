@@ -9,6 +9,7 @@ import { loadPaddle, detectText, detectTextRegions } from './paddle.js';
 import { loadIndra, recognizeTextRegions } from './indra.js';
 import { structureLines } from './lineart.js';
 import { DEFAULT_TRACING_SENSITIVITY, tracingConfig } from './tracing-config.js';
+import { understandDiagram } from './diagram-understanding.js';
 
 // A stalled model backend (for example a wedged ONNX Runtime worker after a
 // WebGPU failure) must never leave the UI permanently disabled; fail loudly
@@ -21,7 +22,7 @@ function withTimeout(promise, ms, label) {
 }
 
 
-export async function analyze(imageData, { onStage = () => {}, sensitivity = DEFAULT_TRACING_SENSITIVITY, preferIndra = false, segmentationBackend = 'slimsam' } = {}) {
+export async function analyze(imageData, { onStage = () => {}, sensitivity = DEFAULT_TRACING_SENSITIVITY, preferIndra = false, segmentationBackend = 'slimsam', semanticUnderstanding = false } = {}) {
   const timings = {};
   const timed = async (k, f) => { const t0 = performance.now(); const r = await f(); timings[k] = Math.round(performance.now() - t0); return r; };
   const W = imageData.width, H = imageData.height;
@@ -79,6 +80,22 @@ export async function analyze(imageData, { onStage = () => {}, sensitivity = DEF
     bin.delete();
     return mergeWordSets(a, b);
   });
+  let diagram = null, semanticError = null;
+  if (semanticUnderstanding) {
+    onStage('semantic', 'Loading local vision-language model and describing diagram regions…');
+    try {
+      diagram = await withTimeout(
+        understandDiagram(imageData, { onProgress: (event) => {
+          if (event?.message) onStage('semantic', event.message);
+        } }),
+        240000,
+        'The semantic diagram model'
+      );
+    } catch (error) {
+      semanticError = error?.message || String(error);
+      console.warn('Semantic diagram understanding failed; continuing with the standard pipeline.', error);
+    }
+  }
   const good = filterWords(words, W, H);
   // Repair low-confidence OCR slips against a science vocabulary (shown to the teacher).
   for (const w of good) { w.orig = w.text; w.text = correctWord(w.text, w.conf); }
@@ -159,7 +176,7 @@ export async function analyze(imageData, { onStage = () => {}, sensitivity = DEF
     await withTimeout(segmentAll(sam), 300000, 'The SlimSAM fallback segmentation');
   }
   src.delete(); gray.delete();
-  return { W, H, labels, words: good, fg, lineArt, regions, edges, detailLines, timings, device: sam.device, ocrEngine, sensitivity, segmentationBackend: sam.backend, segmentationFallbackReason, indraFallback: preferIndra && ocrEngine !== 'indra' };
+  return { W, H, labels, words: good, fg, lineArt, regions, edges, detailLines, diagram, semanticError, timings, device: sam.device, ocrEngine, sensitivity, segmentationBackend: sam.backend, segmentationFallbackReason, indraFallback: preferIndra && ocrEngine !== 'indra' };
 }
 
 // Non-background pixels minus text and thin strokes (leader lines), holes filled.

@@ -15,7 +15,7 @@ The file names below come from the checked-in `scripts/vendor.mjs`, `package.jso
 | Indra OCR (opt-in) | `det.onnx` + `rec.onnx` + `meta.json` (Datalab Indra v1.1.0) | Experimental alternative printed-text engine | Only when "Use Indra OCR" is checked, before the PaddleOCR default |
 | Tesseract language data | `eng.traineddata.gz` (4.0.0_best_int) | English LSTM character/language model | Tesseract fallback |
 | SlimSAM | `Xenova/slimsam-77-uniform` ONNX files | Default point-prompted segmentation backend | After labels and anchors are found |
-| Florence-2 Base FT (opt-in) | `onnx-community/Florence-2-base-ft` | Local dense-region captions and approximate region boxes for semantic review | Only when semantic understanding is enabled |
+| Florence-2 Base FT (opt-in) | `onnx-community/Florence-2-base-ft` | Local dense-region captions and approximate region boxes for semantic review; not authoritative OCR or relation extraction | Only when semantic understanding is enabled |
 | SAM 2.1 Hiera Tiny (opt-in) | `onnx-community/sam2.1-hiera-tiny-ONNX` fp16 ONNX files and external tensor data | Experimental alternative point-prompted segmentation backend | Only when selected in a browser/runtime with a usable WebGPU adapter; Firefox is deliberately gated to SlimSAM |
 | Transformers.js | `@huggingface/transformers@4.3.0` | Loads and runs SlimSAM and optional SAM 2.1 in the browser | Segmentation |
 | ONNX Runtime Web | `onnxruntime-web` WASM and WebGPU-targeted bundle | Executes ONNX inference in the browser | PaddleOCR, SlimSAM, and optional SAM 2.1 |
@@ -217,3 +217,6 @@ converted into print or braille labels. Existing OCR remains responsible for
 exact text, and the existing deterministic layout and SVG renderer remain the
 only output-generation path. See [Semantic diagram understanding](semantic-understanding.md)
 for trust boundaries and limitations.
+
+
+Florence-2 is a review aid only. It does not replace specialist OCR, does not reliably construct a diagram relationship graph, and does not generate tactile labels or SVG. The stage runs after OCR so its output can be displayed alongside existing label records, but region-to-label overlaps remain tentative geometric hints. See [Semantic diagram understanding](semantic-understanding.md) for the data flow and trust boundary.

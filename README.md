@@ -35,7 +35,9 @@ The image-analysis stages are deliberately ordered. The diagram's labels provide
 flowchart TD
     A["Source diagram: PNG, JPG, or WebP"] --> B["Image preparation"]
     B --> C["OCR: Indra opt-in, PaddleOCR, Tesseract fallback"]
+    B --> V["Optional Florence-2 semantic region understanding"]
     C --> D["Label grouping and text correction"]
+    V --> D
     D --> E["Leader-line detection and tracing"]
     E --> F["Point prompts from leader tips or in-figure labels"]
     F --> G{"Segmentation backend"}
@@ -273,3 +275,6 @@ permitted for your use case, delete `src/models/indra/` and leave the
 "Use Indra OCR" checkbox off: the engine chain falls back to PaddleOCR and
 then Tesseract with no loss of function. See
 [docs/ocr-engines.md](docs/ocr-engines.md#licensing-and-redistribution).
+
+
+Optional semantic region understanding uses a local Florence-2 vision-language model to add unverified descriptions and approximate bounding boxes to the analysis review. It does not generate SVG or replace OCR. See [Semantic diagram understanding](docs/semantic-understanding.md).

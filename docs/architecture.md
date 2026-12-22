@@ -25,41 +25,30 @@ GitHub Pages hosts the MkDocs documentation only. It does not host the applicati
 
 ```mermaid
 flowchart TD
-  A["Source image"] --> B["Decode, orient, resize, composite transparency"]
-  B --> P{"Autotrace preprocessing enabled?"}
-  P -->|No| C["OCR engines"]
-  P -->|Yes| P1["Potrace vector reconstruction"]
-  P1 --> P2["Rasterize reconstructed SVG"]
-  P2 --> C
-  C --> D["Word boxes and confidence"]
-  C -.->|Indra selected: Paddle detection plus Indra recognition| D
-  D --> E["Filter, group into lines and labels; review OCR corrections"]
-  E --> V{"Semantic understanding enabled?"}
-  B --> V
-  V -->|Yes| F["Florence-2 dense-region captioning (local inference)"]
-  V -->|No| G["No semantic model output"]
-  F --> H["Validated, unverified region descriptions and boxes"]
-  H -.-> I["Review-only context; tentative OCR box associations"]
-  G --> J["Leader-line detection"]
-  I -.-> J
-  J --> K["Associate label with leader tip"]
-  K --> L["Point prompts for named parts"]
-  B --> M["Foreground and structure analysis"]
-  L --> N{"Segmentation backend"}
-  M --> N
-  N -->|Default| S["SlimSAM masks (WASM)"]
-  N -->|Opt-in| S2["SAM 2.1 Hiera Tiny masks (WebGPU)"]
-  S --> O["Line hierarchy and tactile layout"]
-  S2 --> O
-  M --> O
-  E --> O
-  O --> Q["Guideline checks and transcriber review"]
-  Q --> R{"Primary diagram renderer"}
-  R -->|Default| R1["Segmented tactile SVG"]
-  R -->|Direct Potrace option| R2["Original-source monochrome edge map + Potrace paths"]
-  R2 --> R3["Transparent SVG + separate braille layers"]
-  R1 --> R4["Key page, print PDF, 3D relief / STL"]
-  R3 --> R5["Key page and print PDF"]
+ A["Source image"] --> B["Normalize image"]
+ B --> P{"Autotrace preprocessing?"}
+ P -->|Yes| P1["Potrace reconstruction and rasterization"]
+ P -->|No| C["OCR engines"]
+ P1 --> C
+ C --> D["Word boxes, grouping, correction"]
+ D --> V{"Semantic understanding enabled?"}
+ B --> V
+ V -->|Yes| F["Local Florence-2 dense-region captioning"]
+ V -->|No| G["Skip semantic inference"]
+ F --> H["Validated but unverified region descriptions and boxes"]
+ H -.-> I["Tentative OCR overlap hints"]
+ G --> J["Geometric leader detection"]
+ I -.-> J
+ J --> K["Leader tips and in-figure anchors"]
+ K --> L["Point-prompted segmentation"]
+ B --> M["Foreground and structure analysis"]
+ L --> N["Line hierarchy and tactile layout"]
+ M --> N
+ D --> N
+ N --> O["Guideline checks and transcriber review"]
+ O --> Q{"Primary renderer"}
+ Q -->|Default| R["Segmented tactile SVG"]
+ Q -->|Direct Potrace| S["Original-source monochrome paths and braille layers"]
 ```
 
 The diagram shows conceptual dependencies. OCR, line analysis, and foreground analysis share the prepared source image; segmentation uses label anchors and an image embedding; layout consumes the analysis records.
@@ -92,6 +81,7 @@ This is a hybrid system: learned models handle text recognition and part segment
 | OpenCV.js | Image operations, morphology, Hough line detection, contours, masks, checks | WebAssembly / JavaScript |
 | PaddleOCR detector + recognizer | Primary printed-text detection and recognition | ONNX Runtime Web, WASM |
 | Indra OCR det + rec (opt-in) | Experimental alternative printed-text engine, Latin script | ONNX Runtime Web, WASM |
+| Florence-2 Base FT (opt-in) | Dense-region captions and approximate bounding boxes for semantic review | Transformers.js + ONNX Runtime Web, local browser inference |
 | Florence-2 Base FT (opt-in) | Dense-region captions and approximate bounding boxes for semantic review | Transformers.js + ONNX Runtime Web, local browser inference |
 | Tesseract.js + English traineddata | Fallback OCR when PaddleOCR cannot load or run | WebAssembly |
 | SlimSAM | Default point-prompted segmentation of labeled parts | Transformers.js + ONNX Runtime WASM |

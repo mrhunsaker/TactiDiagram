@@ -108,3 +108,10 @@ Review the direct mode separately:
 5. Remember that geometric checks are computed from analysis/layout data, not a tactile validation of direct Potrace paths. Recheck edited paths and braille after vector-editor changes.
 
 The direct SVG is transparent by design. An editor may display transparency against a checkerboard or its page colour; this does not mean a background has been embedded. The standard segmented export remains available by turning off direct Potrace output and rerunning analysis.
+
+
+## Reviewing optional semantic suggestions
+
+When semantic understanding is enabled, inspect the **What the AI saw** section separately from the OCR and leader overlays. Florence-2 descriptions and boxes are model suggestions, not transcription facts. Compare each suggested region with the original source image. Treat any OCR-to-region overlap as a prompt for inspection only; the current association is geometric and does not prove that a printed label names that region.
+
+Do not copy a model description into the tactile graphic or braille without verifying it against the source and the instructional context. Semantic suggestions do not create labels automatically. Continue to use the OCR correction, leader-path, segmentation, braille, spacing, and physical-proof checks described above. If semantic inference reports an error, proceed with the standard pipeline output and review the other evidence normally.

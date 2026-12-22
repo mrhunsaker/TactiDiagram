@@ -115,3 +115,10 @@ The direct SVG is transparent by design. An editor may display transparency agai
 When semantic understanding is enabled, inspect the **What the AI saw** section separately from the OCR and leader overlays. Florence-2 descriptions and boxes are model suggestions, not transcription facts. Compare each suggested region with the original source image. Treat any OCR-to-region overlap as a prompt for inspection only; the current association is geometric and does not prove that a printed label names that region.
 
 Do not copy a model description into the tactile graphic or braille without verifying it against the source and the instructional context. Semantic suggestions do not create labels automatically. Continue to use the OCR correction, leader-path, segmentation, braille, spacing, and physical-proof checks described above. If semantic inference reports an error, proceed with the standard pipeline output and review the other evidence normally.
+
+
+## Reviewing optional semantic suggestions
+
+When semantic understanding is enabled, inspect **What the AI saw** separately from OCR and leader overlays. Florence-2 descriptions and boxes are model suggestions, not transcription facts. Compare each region with the original source. Any OCR-to-region overlap is a prompt for inspection only; the current association is geometric and does not prove that the printed label names that region.
+
+Do not copy a model description into the tactile graphic or braille without verifying it against the source and instructional context. Semantic suggestions do not create labels automatically. Continue to review OCR corrections, leader paths, segmentation boundaries, braille, spacing, and physical proofs. If semantic inference reports an error, proceed with the standard pipeline output.

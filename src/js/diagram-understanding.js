@@ -78,13 +78,19 @@ export async function understandDiagram(imageData, { onProgress = () => {}, sign
   // OCR remains authoritative for exact printed text; generated names are
   // explicitly unverified and are never silently promoted to tactile labels.
   const task = '<DENSE_REGION_CAPTION>';
-  const image = toCanvas(imageData);
+  const canvas = toCanvas(imageData);
+  const image = await createImageBitmap(canvas);
   onProgress({ status: 'inference', message: 'Identifying diagram regions and describing their contents…' });
   const prompts = processor.construct_prompts(task);
-  const inputs = await processor(image, prompts);
-  const generated = await model.generate({ ...inputs, max_new_tokens: 768, num_beams: 3 });
-  const decoded = processor.batch_decode(generated, { skip_special_tokens: false })[0];
-  const parsed = processor.post_process_generation(decoded, task, [imageData.width, imageData.height]);
+  let parsed;
+  try {
+    const inputs = await processor(image, prompts);
+    const generated = await model.generate({ ...inputs, max_new_tokens: 768, num_beams: 3 });
+    const decoded = processor.batch_decode(generated, { skip_special_tokens: false })[0];
+    parsed = processor.post_process_generation(decoded, task, [imageData.width, imageData.height]);
+  } finally {
+    image.close?.();
+  }
   const raw = validateDiagramModelPayload(parsed?.[task] ?? parsed);
   const objects = denseRegionObjects(raw, imageData.width, imageData.height);
   const description = typeof raw === 'string' ? raw : objects.map((object) => object.name).join('; ');

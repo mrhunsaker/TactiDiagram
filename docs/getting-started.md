@@ -126,3 +126,10 @@ Image decoding, OCR, segmentation, layout, checking, and rendering run in the br
 - [WebGPU browser setup](webgpu.md)
 - [Pipeline stages](pipeline.md)
 - [Printing and swell paper](printing.md)
+
+
+## Optional semantic diagram understanding
+
+For an additional visual description of diagram regions, enable **Describe diagram regions with local vision-language model (experimental)** in the analysis options before starting analysis. The first run may download Florence-2 model weights; subsequent runs use the browser/runtime cache where supported. Inference is local to the browser. The **What the AI saw** review view displays region descriptions and approximate boxes, along with any tentative geometric overlap with OCR labels.
+
+Treat all model-generated descriptions and associations as unverified suggestions. They do not replace OCR, do not automatically create braille labels, and do not drive the SVG renderer. If the model fails, the regular pipeline continues. See [Semantic diagram understanding](semantic-understanding.md) for model, privacy, and limitation details.

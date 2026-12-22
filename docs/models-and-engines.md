@@ -15,6 +15,7 @@ The file names below come from the checked-in `scripts/vendor.mjs`, `package.jso
 | Indra OCR (opt-in) | `det.onnx` + `rec.onnx` + `meta.json` (Datalab Indra v1.1.0) | Experimental alternative printed-text engine | Only when "Use Indra OCR" is checked, before the PaddleOCR default |
 | Tesseract language data | `eng.traineddata.gz` (4.0.0_best_int) | English LSTM character/language model | Tesseract fallback |
 | SlimSAM | `Xenova/slimsam-77-uniform` ONNX files | Default point-prompted segmentation backend | After labels and anchors are found |
+| Florence-2 Base FT (opt-in) | `onnx-community/Florence-2-base-ft` | Local dense-region captions and approximate region boxes for semantic review | Only when semantic understanding is enabled |
 | SAM 2.1 Hiera Tiny (opt-in) | `onnx-community/sam2.1-hiera-tiny-ONNX` fp16 ONNX files and external tensor data | Experimental alternative point-prompted segmentation backend | Only when selected in a browser/runtime with a usable WebGPU adapter; Firefox is deliberately gated to SlimSAM |
 | Transformers.js | `@huggingface/transformers@4.3.0` | Loads and runs SlimSAM and optional SAM 2.1 in the browser | Segmentation |
 | ONNX Runtime Web | `onnxruntime-web` WASM and WebGPU-targeted bundle | Executes ONNX inference in the browser | PaddleOCR, SlimSAM, and optional SAM 2.1 |
@@ -202,3 +203,17 @@ The tactile SVG is an editable vector document sized in millimetres, with named 
 Use the vector editor for post-processing: compare with the source and analysis overlays, correct paths and false contours, adjust leaders, and inspect braille, label-to-part correspondence, line hierarchy, textures, clearances, and margins. Preserve the page dimensions and mm scale. Save a separate reviewed copy, then produce a physical proof on the intended swell-paper/fuser system.
 
 Vector editing is an optional manual post-processing and QC stage, not automated validation. Edits do not update TactiDiagram's analysis state or guideline report. Recheck the edited SVG independently, retain the untouched export, and assess the physical proof; visual correctness alone does not establish tactile readability.
+
+
+## Semantic diagram understanding (opt-in)
+
+The optional Florence-2 stage runs through Transformers.js in the browser and
+uses the dense-region-captioning task. It adds a versioned, validated
+`analysis.diagram` description containing unverified region names and
+normalized approximate bounding boxes. Model weights may be downloaded on the
+first run; image pixels are not sent to a hosted inference API. The model's
+suggestions are displayed in the **What the AI saw** view and are not silently
+converted into print or braille labels. Existing OCR remains responsible for
+exact text, and the existing deterministic layout and SVG renderer remain the
+only output-generation path. See [Semantic diagram understanding](semantic-understanding.md)
+for trust boundaries and limitations.

@@ -4,7 +4,7 @@
 
 TactiDiagram helps a braille transcriber turn a labeled textbook or instructional diagram into an editable first draft of a tactile graphic. It automates the image-analysis and page-layout work—reading printed labels, tracing the leader lines that identify diagram parts, segmenting those parts, and laying out braille and tactile features—so the transcriber can spend more time reviewing the content and less time building every graphic from scratch.
 
-The transcriber remains responsible for the finished graphic. TactiDiagram is an assistive production tool, not an autonomous replacement for professional transcription, accessibility review, or testing with tactile readers.
+An optional local Florence-2 semantic stage can add unverified descriptions and approximate region boxes for review. It does not replace OCR, approve label-to-part relationships, or automatically create tactile labels. The transcriber remains responsible for the finished graphic. TactiDiagram is an assistive production tool, not an autonomous replacement for professional transcription, accessibility review, or testing with tactile readers.
 
 - **Application:** Run it directly from the repository, or install a packaged
   desktop build from [Releases](https://github.com/mrhunsaker/TactiDiagram/releases).
@@ -14,6 +14,7 @@ The transcriber remains responsible for the finished graphic. TactiDiagram is an
 - **Every application setting and action:** [docs/application-options.md](docs/application-options.md)
 - **Theory and pipeline:** [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pipeline.md)
 - **Models and inference engines:** [docs/models-and-engines.md](docs/models-and-engines.md)
+- **Semantic diagram understanding (experimental, opt-in):** [docs/semantic-understanding.md](docs/semantic-understanding.md)
 - **WebGPU browser setup:** [docs/webgpu.md](docs/webgpu.md)
 - **OCR engines (optional Indra engine):** [docs/ocr-engines.md](docs/ocr-engines.md)
 - **Research roadmap (other models not implemented):** [docs/advanced-model-options.md](docs/advanced-model-options.md)
@@ -35,24 +36,28 @@ The image-analysis stages are deliberately ordered. The diagram's labels provide
 flowchart TD
     A["Source diagram: PNG, JPG, or WebP"] --> B["Image preparation"]
     B --> C["OCR: Indra opt-in, PaddleOCR, Tesseract fallback"]
-    B --> V["Optional Florence-2 semantic region understanding"]
     C --> D["Label grouping and text correction"]
-    V --> D
-    D --> E["Leader-line detection and tracing"]
-    E --> F["Point prompts from leader tips or in-figure labels"]
-    F --> G{"Segmentation backend"}
-    G -->|Default| S["SlimSAM segmentation (WASM)"]
-    G -->|Opt-in checkbox| S2["SAM 2.1 Hiera Tiny (WebGPU)"]
-    B --> H["Foreground and contour analysis"]
-    S --> I["Label-guided line hierarchy"]
-    S2 --> I
-    H --> I
-    I --> J["Tactile page layout: millimetres, spacing, textures, UEB braille"]
-    D --> J
-    J --> K["Automated guideline checks"]
-    K --> L["Transcriber review and editing"]
-    L --> M["Tactile SVG, print PDF, key page, STL"]
-    M --> N["Production and final quality assurance"]
+    D --> V{"Semantic understanding enabled?"}
+    B --> V
+    V -->|Yes| F["Local Florence-2 dense-region captions and approximate boxes"]
+    V -->|No| E["Continue without semantic suggestions"]
+    F --> R["Unverified semantic review hints"]
+    E --> G["Leader-line detection and tracing"]
+    R -.->|Optional spatial context only| G
+    G --> H["Point prompts from leader tips or in-figure labels"]
+    H --> I{"Segmentation backend"}
+    I -->|Default| S["SlimSAM segmentation (WASM)"]
+    I -->|Opt-in| S2["SAM 2.1 Hiera Tiny (WebGPU)"]
+    B --> J["Foreground and contour analysis"]
+    S --> K["Label-guided line hierarchy"]
+    S2 --> K
+    J --> K
+    K --> L["Tactile page layout: millimetres, spacing, textures, UEB braille"]
+    D --> L
+    L --> M["Automated guideline checks"]
+    M --> N["Transcriber review and editing"]
+    N --> O["Tactile SVG, print PDF, key page, STL"]
+    O --> P["Production and final quality assurance"]
 ```
 
 TactiDiagram has three distinct processing paths. The standard segmented tactile output is the default. Optional Autotrace reconstructs a raster before OCR and segmentation. Optional direct Potrace SVG output runs the full analysis and tactile layout, then replaces segmented artwork with editable monochrome object outlines traced from the original source. The direct SVG has a transparent background and independent braille-label layers. See [Pipeline stages](docs/pipeline.md).
@@ -93,7 +98,7 @@ Layout and checking are informed by the BANA *Guidelines and Standards for Tacti
 
 In an evaluation of 16 Wikimedia Commons diagrams, the current benchmark reported 148 of 151 hand-counted labels found (98%). The evaluation also measured braille placement, short fragments, and close-line areas against an edge-tracing baseline. See [Evaluation and benchmarks](docs/evaluation.md) for the method, per-diagram results, and reproduction instructions.
 
-These measurements are automated checks, not evidence of validated tactile usability. TactiDiagram has not yet been formally tested with blind readers or systematically validated on physical swell-paper output. Labels are uncontracted UEB. Diagrams without printed labels (or with only math symbols) may receive outlines without named-part labels. OCR can miss text on busy fills; the transcriber can correct detected wording but cannot currently add a label the system failed to detect. Professional review remains necessary.
+These measurements are automated checks, not evidence of validated tactile usability. TactiDiagram has not yet been formally tested with blind readers or systematically validated on physical swell-paper output. Labels are uncontracted UEB. Diagrams without printed labels (or with only math symbols) may receive outlines without named-part labels. Optional Florence-2 descriptions can help a transcriber inspect unlabeled regions, but they remain unverified review suggestions and are not converted into braille labels. OCR can miss text on busy fills; the transcriber can correct detected wording but cannot currently add a label the system failed to detect. Professional review remains necessary.
 
 ## Privacy and deployment
 
@@ -111,7 +116,7 @@ npm run vendor
 npm run serve
 ```
 
-The vendor step copies browser libraries into `src/vendor/` and downloads model assets into `src/models/`, including the optional SAM 2.1 model files (about 78 MB). SAM 2.1 is an experimental, optional path: Chrome and Edge are the recommended browsers, and Brave/other Chromium builds may work if they expose a compatible WebGPU adapter and ONNX Runtime can execute the model. Enable browser hardware acceleration, restart, and check `chrome://gpu` or `edge://gpu`. Firefox is deliberately routed to SlimSAM because the current ONNX Runtime WebGPU backend is not reliable there; Safari/WebKit is not a supported application target. If WebGPU is missing, SAM 2.1 initialization fails, or inference fails, TactiDiagram automatically selects or retries segmentation with SlimSAM. The local server serves `src/` directly at http://localhost:5173 by default; localhost is a secure context for WebGPU. Keep the terminal open while using the app.
+The vendor step copies browser libraries into `src/vendor/` and downloads model assets into `src/models/`, including the optional SAM 2.1 model files (about 78 MB). Florence-2 semantic understanding is separately opt-in and loads its model weights on first use from the configured Hugging Face model repository; the source diagram remains on-device. SAM 2.1 is an experimental, optional path: Chrome and Edge are the recommended browsers, and Brave/other Chromium builds may work if they expose a compatible WebGPU adapter and ONNX Runtime can execute the model. Enable browser hardware acceleration, restart, and check `chrome://gpu` or `edge://gpu`. Firefox is deliberately routed to SlimSAM because the current ONNX Runtime WebGPU backend is not reliable there; Safari/WebKit is not a supported application target. If WebGPU is missing, SAM 2.1 initialization fails, or inference fails, TactiDiagram automatically selects or retries segmentation with SlimSAM. The local server serves `src/` directly at http://localhost:5173 by default; localhost is a secure context for WebGPU. Keep the terminal open while using the app.
 
 For browser-specific setup, GPU diagnostics, Firefox behavior, and troubleshooting, see the [WebGPU setup guide](docs/webgpu.md). The application can use its default WASM segmentation backend without WebGPU; SAM 2.1 is optional.
 

@@ -17,12 +17,14 @@ Errors propagate. A missed label means no anchor; a wrong leader tip means a wro
 
 ## Candidate model families
 
+Status note: Florence-2 Base FT is no longer only a research candidate. Its opt-in dense-region-captioning path is implemented and documented in [Semantic diagram understanding](semantic-understanding.md). More advanced phrase-grounding and relation-verification behavior remains future work.
+
 | Candidate | Potential role | Why evaluate it | Main trade-offs |
 |---|---|---|---|
 | SAM 2 / SAM 2.1 | Higher-capacity promptable segmentation | More capable masks and prompt handling than a tiny distilled segmenter; useful for ambiguous or intricate regions | Larger weights, more memory/compute, more complex runtime integration. Status: SAM 2.1 Hiera Tiny (tiny fp16, pinned ONNX Community files) is implemented experimentally behind a WebGPU checkbox; point prompts are built directly via `reshape_input_points` because Transformers.js v4 preprocesses the image on every processor call |
 | SAM 3 | Concept- and prompt-conditioned segmentation | Text/concept prompts could help select a named part without relying exclusively on a single point | Newer model/runtime requirements, access and license review, substantial deployment cost |
 | Grounding DINO | Open-vocabulary object grounding / bounding boxes | Could take a phrase such as “left ventricle” and propose a region or box before segmentation | It returns boxes, not final tactile-ready masks; specialist diagram terminology may be out of distribution |
-| Florence-2 | OCR, captioning, phrase grounding, and visual task prompting | A multi-task vision model could provide a second opinion on text regions and part localization | Must benchmark OCR fidelity and coordinate accuracy; may overlap with existing specialist OCR |
+| Florence-2 | OCR, captioning, phrase grounding, and visual task prompting | Implemented opt-in dense-region captions and approximate boxes for semantic review | Current integration does not reliably extract relationships, does not replace OCR, and does not create tactile labels; benchmark coordinate quality and runtime |
 | Qwen3-VL or another vision-language model | Diagram understanding, relation extraction, and verification | Could reason about label-to-part relationships, spatial relations, arrows, and ambiguous diagram structure | Much larger runtime, slower inference, memory requirements, privacy/deployment choices, risk of plausible but ungrounded answers |
 | Stronger PaddleOCR / multilingual OCR variants | Text detection and recognition | Could improve small text, skew, multi-language support, and domain-specific OCR | Additional model assets and dictionary/language management; still needs geometric leader association |
 
@@ -30,19 +32,19 @@ Examples and starting points: [SAM 2.1 model family](https://huggingface.co/face
 
 ## Proposed hybrid architecture
 
-A practical future architecture would retain deterministic geometric constraints and add larger models only where they provide evidence that improves results.
+A practical architecture retains deterministic geometric constraints and adds models only where they provide evidence that improves results. Florence-2 dense-region captioning is now implemented as an opt-in review aid; the relationship extraction and grounding steps in the diagram remain proposed work.
 
 ```mermaid
 flowchart TD
   A["Source diagram"] --> B["Current image normalization"]
   B --> C["Specialist OCR: PaddleOCR / Tesseract"]
-  B --> D["Optional vision-language analysis"]
+  B --> D["Implemented optional Florence-2 region captions and boxes"]
   C --> E["Candidate labels and text boxes"]
-  D --> F["Candidate label-part relationships and explanations"]
+  D --> F["Unverified semantic region suggestions"]
   E --> G["Geometric leader detection"]
-  F --> H["Cross-check labels, arrows, spatial relations"]
+  F -.-> H["Proposed future relation and arrow verification"]
   G --> I["Candidate point prompts / boxes"]
-  H --> I
+  H -.-> I
   I --> J["Grounding model, optional"]
   J --> K["Promptable segmentation: SlimSAM or SAM 2/3"]
   K --> L["Mask confidence and geometry validation"]

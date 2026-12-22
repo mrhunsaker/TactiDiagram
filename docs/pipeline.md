@@ -6,52 +6,32 @@ TactiDiagram is a hybrid computer-vision pipeline. OCR and segmentation use trai
 
 ```mermaid
 flowchart TD
-  A["Input: PNG, JPG, WebP"] --> B["Decode and normalize"]
-  B --> AT{"Use Autotrace?"}
-  AT -->|No| PREP["Prepared analysis raster"]
-  AT -->|Yes| ATR["Potrace reconstruction + SVG rasterization"]
-  ATR --> PREP
-  PREP --> I0{"Use Indra OCR?"}
-  I0 -->|Yes| I1["PaddleOCR detection"]
-  I1 --> I2["Indra recognition"]
-  I2 -->|Success| F["Normalize word boxes"]
-  I2 -.->|Error or no text| D["Full PaddleOCR detection and recognition"]
-  I0 -->|No| D
-  D -->|Success| F
-  D -.->|Error or no text| E["Tesseract fallback"]
-  E --> F
-  F --> G["Filter and group words into labels; expose corrections"]
-  G --> SEM{"Semantic understanding enabled?"}
-  B --> SEM
-  SEM -->|Yes| V["Florence-2 local dense-region captioning"]
-  SEM -->|No| H["Skip semantic inference"]
-  V --> V1["Validate descriptions and normalized boxes"]
-  V1 --> V2["Show unverified region suggestions and tentative OCR overlaps"]
-  H --> J["Leader detection and tracing"]
-  V2 -.->|Review context only| J
-  J --> K["Leader endpoint / in-figure anchor"]
-  B --> P["Foreground mask and structural line analysis"]
-  K --> Q["Point prompts"]
-  P --> Q
-  Q --> R{"Segmentation backend"}
-  R -->|Default| S["SlimSAM masks (WASM)"]
-  R -->|Opt-in| S2["SAM 2.1 Hiera Tiny masks (WebGPU)"]
-  S --> T["Mask filtering and selection"]
-  S2 --> T
-  P --> U["Detailed or Simplified line-art extraction"]
-  T --> W["Label-guided line hierarchy"]
-  U --> W
-  G --> X["Millimetre tactile layout"]
-  W --> X
-  X --> Y["Braille, keys, textures, knockouts"]
-  Y --> Z["Automated guideline checks"]
-  Z --> AA["Transcriber review and correction"]
-  AA --> AB{"Diagram output mode"}
-  AB -->|Default| AC["Segmented tactile SVG"]
-  AB -->|Direct Potrace option| AD["Original source: RGB Sobel + Otsu + Potrace"]
-  AD --> AE["Transparent monochrome paths + independent braille layers"]
-  AC --> AF["Optional SVG editor and physical tactile QA"]
-  AE --> AF
+ A["Input image"] --> B["Normalize; optional Autotrace"]
+ B --> C["OCR chain: Indra / PaddleOCR / Tesseract"]
+ C --> D["Group and correct labels"]
+ D --> E{"Semantic understanding enabled?"}
+ B --> E
+ E -->|Yes| F["Florence-2 local dense-region captioning"]
+ E -->|No| G["Skip semantic inference"]
+ F --> H["Validated unverified region suggestions"]
+ H -.-> I["Tentative OCR overlap hints"]
+ G --> J["Leader-line detection and tracing"]
+ I -.->|Review context only| J
+ J --> K["Leader endpoint / in-figure anchor"]
+ B --> L["Foreground and structural line analysis"]
+ K --> M["Point prompts"]
+ L --> M
+ M --> N{"Segmentation"}
+ N -->|Default| O["SlimSAM"]
+ N -->|Opt-in| P["SAM 2.1 Hiera Tiny"]
+ O --> Q["Mask filtering and line hierarchy"]
+ P --> Q
+ Q --> R["Millimetre layout, braille, textures"]
+ D --> R
+ R --> S["Guideline checks and transcriber review"]
+ S --> T{"Output mode"}
+ T -->|Default| U["Segmented tactile SVG"]
+ T -->|Direct Potrace| V["Original-source monochrome Potrace SVG"]
 ```
 
 ## 1. Input normalization
@@ -97,6 +77,16 @@ The fallback makes a second pass on an adaptive-threshold/binarized image and me
 Word boxes are filtered using confidence and geometry rules. Nearby words on a shared baseline become lines. Stacked lines may be merged into one multi-line label unless separate leaders indicate that they are separate labels. Science-vocabulary corrections can repair likely slips; the UI exposes corrections for human review.
 
 OCR does not establish whether a label is scientifically correct or whether it points to the intended part. Those are later association and review tasks.
+
+## 3. Optional semantic region understanding
+
+When **Describe diagram regions with local vision-language model** is enabled, Florence-2 Base FT runs after OCR label records are available. Its dense-region-captioning task returns descriptions and approximate bounding boxes, normalized into the versioned `analysis.diagram` structure by `diagram-schema.js`. The optional stage may add model-loading and inference time.
+
+The **What the AI saw** view displays these suggestions. Geometric overlap with an OCR label may be shown as a tentative review hint, not a verified label-to-part association. OCR remains authoritative for exact printed wording. Captions do not automatically become labels or braille, are not precise segmentation masks, and do not directly control segmentation prompts or SVG output.
+
+Inference runs locally in the browser through Transformers.js. Model weights may be fetched from the configured Hugging Face repository on first opt-in use; the source diagram is not sent to a hosted inference API. If loading or inference fails, the error is displayed and the standard pipeline continues. See [Semantic diagram understanding](semantic-understanding.md).
+
+## 4. Leader-line detection
 
 ## 3. Optional semantic region understanding
 

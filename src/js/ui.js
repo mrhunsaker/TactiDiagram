@@ -458,7 +458,9 @@ function drawSemanticSummary() {
     for (const object of diagram.objects) {
       const item = document.createElement('li');
       const box = object.box ? ` (approx. x ${Math.round(object.box.x * 100)}%, y ${Math.round(object.box.y * 100)}%)` : '';
-      item.textContent = object.name + box + ' — requires verification';
+      const matches = Array.isArray(object.ocrLabels) ? object.ocrLabels : [];
+      const matchText = matches.length ? ' · OCR: ' + matches.map((match) => match.text).join(', ') : ' · no OCR label geometrically associated';
+      item.textContent = object.name + box + matchText + ' — requires verification';
       list.append(item);
     }
     panel.append(list);

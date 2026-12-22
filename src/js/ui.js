@@ -266,6 +266,7 @@ function currentPipelineOptions() {
     autotrace: $('#opt-autotrace')?.checked ?? false,
     indra: $('#opt-indra')?.checked ?? false,
     sam21: $('#opt-sam21')?.checked ?? false,
+    semantic: $('#opt-semantic')?.checked ?? false,
     potraceOutput: $('#opt-original-braille')?.checked ?? false,
     sensitivity: Number($('#opt-sensitivity')?.value ?? DEFAULT_TRACING_SENSITIVITY),
   };
@@ -277,7 +278,7 @@ function updateAnalyzeButton() {
   btn.disabled = !state.pending && !state.analysis;
   if (newImage || !state.analysis) { btn.textContent = state.pending ? 'Start analysis' : 'Re-analyze'; return; }
   const o = currentPipelineOptions(), s = state.optionsSnapshot;
-  const enginesDiffer = !s || o.autotrace !== s.autotrace || o.indra !== s.indra || o.sam21 !== s.sam21 || o.potraceOutput !== s.potraceOutput;
+  const enginesDiffer = !s || o.autotrace !== s.autotrace || o.indra !== s.indra || o.sam21 !== s.sam21 || o.semantic !== s.semantic || o.potraceOutput !== s.potraceOutput;
   const sensitivityDiffers = o.sensitivity !== state.sensitivity;
   btn.textContent = enginesDiffer || sensitivityDiffers ? 'Apply settings & re-analyze' : 'Re-run analysis';
 }
@@ -289,7 +290,7 @@ async function startAnalysis() {
   if (o.sensitivity !== state.sensitivity) {
     // Same engines, only tracing sensitivity changed: reuse OCR and SAM masks.
     state.busy = true;
-    document.querySelectorAll("#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file").forEach((el) => { el.disabled = true; });
+    document.querySelectorAll("#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-semantic, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file").forEach((el) => { el.disabled = true; });
     const btn = $('#btn-analyze'); if (btn) btn.disabled = true;
     setStatus('Updating tracing sensitivity…');
     try {
@@ -312,7 +313,7 @@ async function startAnalysis() {
 }
 
 // ---------- loading overlay ----------
-const STEPS = ['engines', 'ocr', 'leaders', 'segment', 'layout', 'check'];
+const STEPS = ['engines', 'ocr', 'semantic', 'leaders', 'segment', 'layout', 'check'];
 let timer = null;
 function showLoading(on) {
   $('#loading').hidden = !on;
@@ -360,6 +361,7 @@ async function run(input = {}) {
     const analysis = await analyze(preparedImageData, { sensitivity: state.sensitivity,
       preferIndra: $('#opt-indra')?.checked ?? false,
       segmentationBackend: $('#opt-sam21')?.checked ? 'sam2' : 'slimsam',
+      semanticUnderstanding: $('#opt-semantic')?.checked ?? false,
       onStage: (k, msg) => setStep(k, k === 'engines' ? 'Loading on-device models… (first run only)' : msg),
     });
     state.sourceImageData = sourceImageData;
@@ -432,6 +434,41 @@ async function relayout(withSteps = false) {
 }
 
 // ---------- views ----------
+function drawSemanticSummary() {
+  const panel = $('#semantic-summary');
+  if (!panel) return;
+  const diagram = state.analysis?.diagram;
+  const error = state.analysis?.semanticError;
+  panel.replaceChildren();
+  if (!diagram && !error) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const heading = document.createElement('h3');
+  heading.textContent = 'Vision-model description (unverified)';
+  panel.append(heading);
+  if (error) {
+    const warning = document.createElement('p');
+    warning.textContent = 'Semantic analysis was unavailable; the standard image-processing result was retained. ' + error;
+    panel.append(warning);
+  }
+  if (diagram) {
+    const summary = document.createElement('p');
+    summary.textContent = [diagram.subject, diagram.description].filter(Boolean).join(' — ') || 'No overall subject description was returned.';
+    panel.append(summary);
+    const list = document.createElement('ul');
+    for (const object of diagram.objects) {
+      const item = document.createElement('li');
+      const box = object.box ? ` (approx. x ${Math.round(object.box.x * 100)}%, y ${Math.round(object.box.y * 100)}%)` : '';
+      item.textContent = object.name + box + ' — requires verification';
+      list.append(item);
+    }
+    panel.append(list);
+    if (!diagram.objects.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'No individual regions were returned.';
+      panel.append(empty);
+    }
+  }
+}
 function draw() {
   $('#tabs').hidden = false; $('#views').hidden = false; $('#side').hidden = false; $('#howto').hidden = true;
   const originalBraille = !!$('#opt-original-braille')?.checked;
@@ -453,6 +490,7 @@ function draw() {
     : '<p>Every label fits as full braille, so no key page is needed.</p>';
   drawBaseline();
   drawAnalysis();
+  drawSemanticSummary();
   drawLabels();
   drawLegend();
   drawRules();

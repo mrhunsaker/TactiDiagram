@@ -76,3 +76,8 @@ The vector editor is a post-processing and QC option, not an automated validatio
 
 
 The optional direct Potrace SVG is a different deliverable: black vector outline paths on a transparent canvas, no source-colour fills or opaque background, and independent braille layers for the title and each label. Both output modes use the normal key-page renderer when keys are required.
+
+
+## Optional semantic understanding
+
+The experimental **Semantic diagram understanding** option uses Florence-2 locally to describe visible regions and estimate their bounding boxes. Results appear in the **What the AI saw** review view and may include tentative geometric overlaps with OCR labels. They are unverified suggestions: they do not replace OCR, confirm label-to-part relationships, automatically create braille labels, or generate SVG. Model weights may download on first use, but source diagrams remain on-device. See [Semantic diagram understanding](semantic-understanding.md).

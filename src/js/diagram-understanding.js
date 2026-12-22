@@ -93,7 +93,7 @@ export async function understandDiagram(imageData, { onProgress = () => {}, sign
     description,
     objects,
     relationships: [],
-  }, imageData);
+  }, { width: imageData.width, height: imageData.height });
   onProgress({ status: 'complete', message: 'Semantic description ready for review.' });
   return result;
 }

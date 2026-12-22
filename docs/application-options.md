@@ -119,3 +119,10 @@ The downloadable layered Potrace SVG has a Potrace linework layer, an optional b
 **Describe diagram regions with local vision-language model (experimental)** enables a Florence-2 dense-region-captioning pass. It adds short descriptions and approximate bounding boxes to the analysis review. This option is off by default because the model is comparatively large and first use may require a model download and additional inference time.
 
 The **What the AI saw** view displays the returned suggestions. A displayed OCR overlap is only a geometric review hint. Do not treat model descriptions as verified component names or confirmed relationships. OCR remains the source of exact printed text; semantic output is not automatically converted into tactile labels or braille and does not generate SVG. If semantic inference fails, the regular pipeline continues and the error is displayed in the semantic review section. See [Semantic diagram understanding](semantic-understanding.md).
+
+
+## Optional semantic understanding
+
+**Describe diagram regions with local vision-language model (experimental)** enables a Florence-2 dense-region-captioning pass. It adds short descriptions and approximate bounding boxes to the analysis review. This option is off by default because the model is comparatively large and first use may require a model download and additional inference time.
+
+The **What the AI saw** view displays suggestions. OCR overlap is only a geometric review hint, not a confirmed relationship. OCR remains authoritative for exact printed text; semantic output is not automatically converted into tactile labels or braille and does not generate SVG. If inference fails, the regular pipeline continues and the error is displayed. See [Semantic diagram understanding](semantic-understanding.md).

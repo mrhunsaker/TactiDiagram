@@ -55,6 +55,9 @@ the source of truth; the release workflow synchronizes `package.json` and
 ## [Unreleased]
 
 ### Added
+- Optional local Florence-2 semantic diagram understanding: dense-region descriptions and approximate bounding boxes are validated into a versioned review representation, displayed separately from OCR, and optionally associated with OCR labels using tentative geometric overlap hints. Semantic output remains unverified and does not automatically create tactile labels or SVG. Added semantic model, architecture, pipeline, user workflow, module, and privacy documentation.
+
+### Added
 - Fine exterior-line recovery: two-scale thin-stroke extraction, stroke-width
   classification, Zhang-Suen thinning and skeleton polyline tracing
   (`src/js/fine-lines.js`), exposed as `analysis.detailLines` in the analysis

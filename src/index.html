@@ -73,6 +73,8 @@
         <p class="hint">Optional upstream image reconstruction. OCR, leader detection, and segmentation use the reconstructed image; the original remains available for comparison.</p>
         <label class="check"><input id="opt-indra" type="checkbox"> Use Indra OCR</label>
         <label class="check"><input id="opt-sam21" type="checkbox"> Use experimental SAM 2.1 segmentation (WebGPU)</label>
+        <label class="check"><input id="opt-semantic" type="checkbox"> Describe diagram regions with local vision-language model (experimental)</label>
+        <p class="hint">Optional Florence-2 model. Runs locally after its first model download. Produces unverified region descriptions; it does not replace OCR, create labels automatically, or generate SVG. Review all suggestions.</p>
         <p class="hint">Optional Hiera Tiny model. Loads only when checked; requires WebGPU. SlimSAM remains the default.</p>
         <p class="hint">Experimental: read labels with Datalab's Indra OCR (vendored ONNX, a few extra MB) instead of the default PaddleOCR engine. If Indra is unavailable or finds nothing, PaddleOCR is used, with Tesseract as the last resort.</p>
         <label for="opt-sensitivity">Tracing sensitivity <output id="opt-sensitivity-value" for="opt-sensitivity">55</output>
@@ -125,6 +127,7 @@
         </div>
         <div class="view" data-view="analysis" hidden>
           <div class="fitbox"><canvas id="analysis"></canvas></div>
+          <section id="semantic-summary" class="panel" hidden aria-live="polite"></section>
         </div>
         <div class="view" data-view="compare" hidden>
           <div class="compare">

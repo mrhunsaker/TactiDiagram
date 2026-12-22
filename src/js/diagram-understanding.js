@@ -80,13 +80,14 @@ export async function understandDiagram(imageData, { onProgress = () => {}, sign
   const task = '<DENSE_REGION_CAPTION>';
   const image = toCanvas(imageData);
   onProgress({ status: 'inference', message: 'Identifying diagram regions and describing their contents…' });
-  const inputs = await processor(image, task);
+  const prompts = processor.construct_prompts(task);
+  const inputs = await processor(image, prompts);
   const generated = await model.generate({ ...inputs, max_new_tokens: 768, num_beams: 3 });
   const decoded = processor.batch_decode(generated, { skip_special_tokens: false })[0];
   const parsed = processor.post_process_generation(decoded, task, [imageData.width, imageData.height]);
   const raw = validateDiagramModelPayload(parsed?.[task] ?? parsed);
   const objects = denseRegionObjects(raw, imageData.width, imageData.height);
-  const description = typeof raw === 'string' ? raw : '';
+  const description = typeof raw === 'string' ? raw : objects.map((object) => object.name).join('; ');
   const result = validateDiagramDescription({
     subject: '',
     diagramType: 'vision-model region analysis',

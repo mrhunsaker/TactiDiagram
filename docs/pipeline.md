@@ -20,38 +20,38 @@ flowchart TD
   D -->|Success| F
   D -.->|Error or no text| E["Tesseract fallback"]
   E --> F
-  F --> G["Filter low-confidence or implausible words"]
-  G --> H["Group words into text lines"]
-  H --> I["Merge stacked lines into semantic labels"]
-  I --> J["Science-vocabulary correction, shown for review"]
-  J --> K["Identify labels on the drawing"]
-  K --> L["Thin-stroke extraction"]
-  L --> M["Probabilistic Hough line segments"]
-  M --> N["Assign segments to labels and chain broken leaders"]
-  N --> O["Leader endpoint / in-figure anchor"]
+  F --> G["Filter and group words into labels; expose corrections"]
+  G --> SEM{"Semantic understanding enabled?"}
+  B --> SEM
+  SEM -->|Yes| V["Florence-2 local dense-region captioning"]
+  SEM -->|No| H["Skip semantic inference"]
+  V --> V1["Validate descriptions and normalized boxes"]
+  V1 --> V2["Show unverified region suggestions and tentative OCR overlaps"]
+  H --> J["Leader detection and tracing"]
+  V2 -.->|Review context only| J
+  J --> K["Leader endpoint / in-figure anchor"]
   B --> P["Foreground mask and structural line analysis"]
-  O --> Q["Point prompts"]
+  K --> Q["Point prompts"]
   P --> Q
   Q --> R{"Segmentation backend"}
-  R -->|Default| S["SlimSAM embedding and mask candidates (WASM)"]
-  R -->|Opt-in| S2["SAM 2.1 Hiera Tiny embedding and mask candidates (WebGPU)"]
+  R -->|Default| S["SlimSAM masks (WASM)"]
+  R -->|Opt-in| S2["SAM 2.1 Hiera Tiny masks (WebGPU)"]
   S --> T["Mask filtering and selection"]
   S2 --> T
   P --> U["Detailed or Simplified line-art extraction"]
-  T --> V["Label-guided line hierarchy"]
-  U --> V
-  J --> W["Millimetre tactile layout"]
-  V --> W
-  W --> X["Braille, keys, textures, knockouts"]
-  X --> Y["Automated guideline checks"]
-  Y --> Z["Transcriber review and correction"]
-  Z --> AA{"Diagram output mode"}
-  AA -->|Default| A1["Segmented tactile SVG"]
-  AA -->|Direct Potrace option| A2["Original source: RGB Sobel + Otsu + Potrace"]
-  A2 --> A3["Transparent monochrome paths + independent braille layers"]
-  A1 --> AB["Optional SVG editor for manual correction and QC"]
-  A3 --> AB
-  AB --> AC["Physical proof and tactile QA"]
+  T --> W["Label-guided line hierarchy"]
+  U --> W
+  G --> X["Millimetre tactile layout"]
+  W --> X
+  X --> Y["Braille, keys, textures, knockouts"]
+  Y --> Z["Automated guideline checks"]
+  Z --> AA["Transcriber review and correction"]
+  AA --> AB{"Diagram output mode"}
+  AB -->|Default| AC["Segmented tactile SVG"]
+  AB -->|Direct Potrace option| AD["Original source: RGB Sobel + Otsu + Potrace"]
+  AD --> AE["Transparent monochrome paths + independent braille layers"]
+  AC --> AF["Optional SVG editor and physical tactile QA"]
+  AE --> AF
 ```
 
 ## 1. Input normalization
@@ -98,6 +98,16 @@ Word boxes are filtered using confidence and geometry rules. Nearby words on a s
 
 OCR does not establish whether a label is scientifically correct or whether it points to the intended part. Those are later association and review tasks.
 
+## 3. Optional semantic region understanding
+
+When the **Describe diagram regions with local vision-language model** option is enabled, the pipeline runs Florence-2 Base FT after OCR has produced label records and before the later geometric processing completes. The model uses the dense-region-captioning task to return short region descriptions and approximate bounding boxes. The result is normalized by `diagram-schema.js` into the versioned `analysis.diagram` structure. This step is optional and can take substantially longer on first use while the model is loaded.
+
+The UI displays the suggestions in **What the AI saw**. If an OCR label geometrically overlaps a semantic region, the UI may show that as a tentative review hint. It is not a verified label-to-part association. OCR remains authoritative for exact printed wording; semantic captions do not automatically become labels or braille. The model does not provide a reliable relationship graph, and its boxes are not segmentation masks. It does not write SVG or replace the leader-line and point-prompt path.
+
+Inference runs locally in the browser through the vendored Transformers.js runtime. Model weights may be fetched from the configured Hugging Face repository on first opt-in use; the uploaded diagram itself is not sent to a hosted inference API. If model loading or inference fails, the semantic error is shown and the standard OCR/segmentation/layout pipeline continues. See [Semantic diagram understanding](semantic-understanding.md).
+
+## 4. Leader-line detection
+
 ## 3. Leader-line detection
 
 Leader lines connect printed labels to diagram parts. They are not the same as the outlines of the parts.
@@ -125,7 +135,7 @@ flowchart TD
 
 This is a geometric heuristic, not a learned relationship model. Crossings, arrowheads, curved leaders, or crowded diagrams can produce incorrect endpoints. The review overlay is important.
 
-## 4. Foreground and structural line analysis
+## 5. Foreground and structural line analysis
 
 The foreground stage estimates which pixels belong to the diagram rather than the page background. The implementation estimates a background colour from border pixels, thresholds colour distance, removes text boxes, applies morphological opening/closing, fills holes, and removes small components.
 
@@ -141,7 +151,7 @@ The structural line stage is separate from leader detection. It seeks meaningful
 
 Leader lines communicate label-to-part relationships; structural lines describe the parts themselves.
 
-## 5. Segment named parts with SlimSAM
+## 6. Segment named parts with SlimSAM
 
 SlimSAM is a compact, distilled Segment Anything model. The app computes an image embedding once, then uses point prompts derived from leader tips or points near labels printed inside the drawing.
 
@@ -149,7 +159,7 @@ For each prompt, the model returns multiple candidate masks and confidence score
 
 This heuristic constrains a general-purpose segmentation model to diagram parts, but it does not guarantee semantic correctness.
 
-## 6. Convert visual structure to tactile structure
+## 7. Convert visual structure to tactile structure
 
 Two line-art styles are available:
 
@@ -158,11 +168,11 @@ Two line-art styles are available:
 
 The tracing sensitivity control (0–100, default 55, step 5) changes foreground, edge, colour-region, and thin-stroke recovery. Higher values lower detection thresholds and can recover faint features at the cost of added noise; lower values are more conservative. Changing sensitivity recomputes tracing while reusing OCR and segmentation. It does not disable physical layout or braille-clearance logic. See [Application controls and options](application-options.md).
 
-## 7. Lay out braille and textures
+## 8. Lay out braille and textures
 
 The layout engine works in millimetres for the selected page size. It places uncontracted UEB Grade 1 braille, optional two-letter keys, and up to four textures. It applies line hierarchy, texture insets, braille clearance, and knockouts. See [Tactile layout and BANA guidelines](guidelines.md).
 
-## 8. Check and review
+## 9. Check and review
 
 The checker measures selected geometric properties such as short fragments, narrow gaps, and braille clearance. It also compares the output with a Canny edge-tracing baseline. These are diagnostics, not a pass/fail determination of tactile usability.
 

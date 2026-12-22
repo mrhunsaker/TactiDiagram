@@ -8,7 +8,8 @@ At a glance:
 | --- | --- | --- |
 | SlimSAM (SAM-77) | Segmentation model (default) | `src/js/segment.js`, `models/Xenova/slimsam-77-uniform/` |
 | SAM 2.1 Hiera Tiny | Segmentation model (optional, WebGPU) | `src/js/segment.js`, `models/onnx-community/sam2.1-hiera-tiny-ONNX/` |
-| Transformers.js | Model loading and inference glue for the SAM models | `src/js/libs.js` |
+| Transformers.js | Model loading and inference glue for SlimSAM, SAM 2.1, and optional Florence-2 | `src/js/libs.js`, `src/js/diagram-understanding.js` |
+| Florence-2 Base FT | Optional local dense-region captioning and approximate region boxes for semantic review | `src/js/diagram-understanding.js`, `src/js/diagram-schema.js` |
 | ONNX Runtime Web | Executes all neural networks (WASM; WebGPU for SAM 2.1) | throughout `src/js/` |
 | OpenCV.js | Classical CV primitives (morphology, Hough, contours) | throughout `src/js/` |
 | PaddleOCR | Primary OCR engine | `src/js/paddle.js`, `models/paddleocr/` |
@@ -170,3 +171,8 @@ The portable ZIP remains available for users who prefer not to install.
 
 Model files and their exact revisions live in `scripts/vendor.mjs`: SlimSAM from `Xenova/slimsam-77-uniform`, SAM 2.1 from `onnx-community/sam2.1-hiera-tiny-ONNX` at a pinned commit, PaddleOCR from RapidAI's `RapidOCR` v3.10.0, and Indra from `datalab-to/indra-ocr` at a pinned v1.1.0 revision. Tools themselves come from npm, copied into `src/vendor/` by `npm run vendor`. Third-party licenses are collected under `LICENSES/` and alongside each vendored package (GPL-2.0 for Potrace, Apache-2.0 for the PaddleOCR ONNX conversions and OpenCV.js; see the files themselves for the rest). Re-vendor locally with `npm run vendor`; see [CONTRIBUTING](contributing.md).
 
+
+
+## Florence-2 (optional semantic review)
+
+Florence-2 Base FT is a vision-language model that supports task-prompted image understanding. TactiDiagram uses its dense-region-captioning task to obtain region descriptions and approximate bounding boxes. The optional stage is loaded lazily through the vendored Transformers.js runtime and runs in the browser. It is not an OCR replacement, precise segmentation engine, or reliable diagram-relation extractor. Model output is validated, marked unverified, and shown for human review; it does not automatically become a tactile label. See [Semantic diagram understanding](semantic-understanding.md).

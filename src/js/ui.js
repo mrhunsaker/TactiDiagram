@@ -285,7 +285,7 @@ function updateAnalyzeButton() {
 async function startAnalysis() {
   if (state.busy) return;
   const o = currentPipelineOptions(), s = state.optionsSnapshot;
-  const enginesDiffer = !s || o.autotrace !== s.autotrace || o.indra !== s.indra || o.sam21 !== s.sam21 || o.potraceOutput !== s.potraceOutput;
+  const enginesDiffer = !s || o.autotrace !== s.autotrace || o.indra !== s.indra || o.sam21 !== s.sam21 || o.semantic !== s.semantic || o.potraceOutput !== s.potraceOutput;
   if (state.pending || !state.analysis || enginesDiffer) return run(state.pending ?? {});
   if (o.sensitivity !== state.sensitivity) {
     // Same engines, only tracing sensitivity changed: reuse OCR and SAM masks.
@@ -304,7 +304,7 @@ async function startAnalysis() {
       console.error(e);
       setStatus('Could not update tracing: ' + (e.message || e), true);
     } finally {
-      document.querySelectorAll("#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file").forEach((el) => { el.disabled = false; });
+      document.querySelectorAll("#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-semantic, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file").forEach((el) => { el.disabled = false; });
       if (btn) btn.disabled = false;
       state.busy = false;
       updateAnalyzeButton();
@@ -343,7 +343,7 @@ async function run(input = {}) {
   const previous = { imageData: state.imageData, sourceImageData: state.sourceImageData, original: state.original, analysis: state.analysis, traceSvg: state.traceSvg, layout: state.layout, check: state.check, name: state.name };
   state.busy = true;
   document.body.setAttribute('aria-busy', 'true');
-  document.querySelectorAll('#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file').forEach((el) => { el.disabled = true; });
+  document.querySelectorAll('#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-semantic, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file').forEach((el) => { el.disabled = true; });
   $('#empty').hidden = true;
   showLoading(true);
   setStatus('Working… everything runs on this device.');
@@ -396,7 +396,7 @@ async function run(input = {}) {
     showLoading(false);
     state.busy = false;
     state.pending = null;
-    document.querySelectorAll('#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file').forEach((el) => { el.disabled = false; });
+    document.querySelectorAll('#btn-analyze, #opt-autotrace, #opt-indra, #opt-sam21, #opt-semantic, #opt-original-braille, #opt-sensitivity, #opt-page, #opt-style, #opt-textures, #opt-keys, #opt-title, #file').forEach((el) => { el.disabled = false; });
     document.body.removeAttribute('aria-busy');
     updateAnalyzeButton();
   }

@@ -10,7 +10,7 @@ TactiDiagram is organized around those questions. It attempts to create a review
 
 ## Browser-only architecture
 
-The application is a static browser application. There is no application backend or image-upload service. Image decoding, OCR, leader analysis, segmentation, tactile layout, checking, SVG rendering, and 3D preview execute on the user's device.
+The application is a static browser application. There is no application backend or image-upload service. Image decoding, OCR, optional semantic inference, leader analysis, segmentation, tactile layout, checking, SVG rendering, and 3D preview execute on the user's device. When enabled, Florence-2 weights may be downloaded from Hugging Face; the source image is processed locally and is not uploaded to a hosted inference API.
 
 This architecture is intentional:
 
@@ -33,28 +33,33 @@ flowchart TD
   P2 --> C
   C --> D["Word boxes and confidence"]
   C -.->|Indra selected: Paddle detection plus Indra recognition| D
-  D --> E["Filter, group into lines and labels"]
-  E --> F["Correct likely OCR slips"]
-  E --> G["Detect leader lines"]
-  G --> H["Associate label with leader tip"]
-  F --> I["Foreground and structure analysis"]
-  H --> J["Point prompts for named parts"]
-  I --> J
-  J --> K{"Segmentation backend"}
-  K -->|Default| S["SlimSAM masks (WASM)"]
-  K -->|Opt-in| S2["SAM 2.1 Hiera Tiny masks (WebGPU)"]
-  S --> L["Line hierarchy and tactile layout"]
-  S2 --> L
-  I --> L
-  F --> L
-  L --> M["Guideline checks"]
-  M --> N["Transcriber review"]
-  N --> O{"Primary diagram renderer"}
-  O -->|Default| O1["Segmented tactile SVG"]
-  O -->|Direct Potrace option| O2["Original-source monochrome edge map + Potrace paths"]
-  O2 --> O3["Transparent SVG + separate braille layers"]
-  O1 --> O4["Key page, print PDF, 3D relief / STL"]
-  O3 --> O5["Key page and print PDF"]
+  D --> E["Filter, group into lines and labels; review OCR corrections"]
+  E --> V{"Semantic understanding enabled?"}
+  B --> V
+  V -->|Yes| F["Florence-2 dense-region captioning (local inference)"]
+  V -->|No| G["No semantic model output"]
+  F --> H["Validated, unverified region descriptions and boxes"]
+  H -.-> I["Review-only context; tentative OCR box associations"]
+  G --> J["Leader-line detection"]
+  I -.-> J
+  J --> K["Associate label with leader tip"]
+  K --> L["Point prompts for named parts"]
+  B --> M["Foreground and structure analysis"]
+  L --> N{"Segmentation backend"}
+  M --> N
+  N -->|Default| S["SlimSAM masks (WASM)"]
+  N -->|Opt-in| S2["SAM 2.1 Hiera Tiny masks (WebGPU)"]
+  S --> O["Line hierarchy and tactile layout"]
+  S2 --> O
+  M --> O
+  E --> O
+  O --> Q["Guideline checks and transcriber review"]
+  Q --> R{"Primary diagram renderer"}
+  R -->|Default| R1["Segmented tactile SVG"]
+  R -->|Direct Potrace option| R2["Original-source monochrome edge map + Potrace paths"]
+  R2 --> R3["Transparent SVG + separate braille layers"]
+  R1 --> R4["Key page, print PDF, 3D relief / STL"]
+  R3 --> R5["Key page and print PDF"]
 ```
 
 The diagram shows conceptual dependencies. OCR, line analysis, and foreground analysis share the prepared source image; segmentation uses label anchors and an image embedding; layout consumes the analysis records.
@@ -63,7 +68,14 @@ The diagram shows conceptual dependencies. OCR, line analysis, and foreground an
 
 Generic edge detection answers “where does contrast change?” It does not answer “which boundaries describe a named scientific part?” A textbook diagram may contain text, stipple, gradients, arrows, borders, and decorative marks. A naive edge detector can turn all of these into raised clutter.
 
-TactiDiagram uses labels as semantic anchors:
+TactiDiagram uses labels as semantic anchors, with an optional semantic-review side channel:
+
+- Florence-2 can describe visible regions and return approximate bounding boxes.
+- These descriptions are unverified and are shown separately from OCR text.
+- A geometric overlap with an OCR label may be displayed as a tentative association; it is not a confirmed label-to-part relationship.
+- Semantic output does not generate new braille labels, override OCR, or directly control segmentation prompts.
+
+The deterministic label/leader path remains:
 
 - OCR proposes label text and a bounding box.
 - Leader analysis attempts to find the line connecting the label to a part.
@@ -80,6 +92,7 @@ This is a hybrid system: learned models handle text recognition and part segment
 | OpenCV.js | Image operations, morphology, Hough line detection, contours, masks, checks | WebAssembly / JavaScript |
 | PaddleOCR detector + recognizer | Primary printed-text detection and recognition | ONNX Runtime Web, WASM |
 | Indra OCR det + rec (opt-in) | Experimental alternative printed-text engine, Latin script | ONNX Runtime Web, WASM |
+| Florence-2 Base FT (opt-in) | Dense-region captions and approximate bounding boxes for semantic review | Transformers.js + ONNX Runtime Web, local browser inference |
 | Tesseract.js + English traineddata | Fallback OCR when PaddleOCR cannot load or run | WebAssembly |
 | SlimSAM | Default point-prompted segmentation of labeled parts | Transformers.js + ONNX Runtime WASM |
 | SAM 2.1 Hiera Tiny (opt-in) | Experimental alternative point-prompted segmentation | Transformers.js + ONNX Runtime WebGPU; requires a usable GPU adapter |
@@ -110,7 +123,9 @@ Generated vendor libraries and model weights are not committed as application so
 | Module | Responsibility |
 |---|---|
 | `src/js/ui.js` | App state, views, review rail, controls, exports, deep links |
-| `src/js/pipeline.js` | Orchestrates OCR, leader detection, foreground/line analysis, segmentation |
+| `src/js/pipeline.js` | Orchestrates OCR, optional semantic understanding, leader detection, foreground/line analysis, and segmentation |
+| `src/js/diagram-understanding.js` | Lazy local Florence-2 runtime and dense-region caption inference |
+| `src/js/diagram-schema.js` | Validates and normalizes versioned semantic diagram descriptions and review status |
 | `src/js/paddle.js` | PaddleOCR detector and recognizer using ONNX Runtime Web |
 | `src/js/ocr.js` | Word filtering, line grouping, multi-line label grouping |
 | `src/js/leaders.js` | Thin-stroke masks, probabilistic Hough segments, leader assignment and chaining |
@@ -127,7 +142,7 @@ Generated vendor libraries and model weights are not committed as application so
 ## Design trade-offs
 
 - **WASM default over mandatory GPU inference:** improves compatibility; optional SAM 2.1 offers an experimental WebGPU path for compatible hardware.
-- **Small specialist models over one large multimodal model:** keeps downloads and inference requirements manageable; the trade-off is explicit hand-offs between OCR, geometry, and segmentation.
+- **Specialist OCR and segmentation plus one optional semantic model:** keeps the baseline pipeline small while allowing region descriptions as review context; the trade-off is an additional model download and inference cost when enabled.
 - **Label-guided segmentation over whole-image segmentation:** narrows the task to named parts, but errors in OCR or leader detection propagate downstream.
 - **Physical units over pixel-only layout:** tactile spacing is a physical constraint.
 - **Human review over automatic acceptance:** geometric checks cannot establish tactile readability.

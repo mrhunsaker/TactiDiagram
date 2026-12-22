@@ -128,6 +128,27 @@ export async function analyze(imageData, { onStage = () => {}, sensitivity = DEF
     if (ph !== L.text) { L.corrections.push(`${L.text} → ${ph}`); L.text = ph; }
   }
 
+  // Reconcile semantic regions with OCR labels using geometry only.
+  // This is a review hint, not a confirmed semantic relationship; do not rewrite
+  // OCR text or alter tactile labels from a model-generated region name.
+  if (diagram?.objects?.length) {
+    for (const object of diagram.objects) {
+      object.ocrLabels = [];
+      if (!object.box) continue;
+      const b = object.box;
+      for (const L of labels) {
+        const point = L.leader ? [L.leader.x2 / W, L.leader.y2 / H] : [(L.x0 + L.x1) / (2 * W), (L.y0 + L.y1) / (2 * H)];
+        if (point[0] >= b.x && point[0] <= b.x + b.width && point[1] >= b.y && point[1] <= b.y + b.height) {
+          object.ocrLabels.push({
+            text: L.text,
+            method: L.leader ? 'leader endpoint falls inside region' : 'label center falls inside region',
+            confidence: L.leader ? 0.85 : 0.6,
+          });
+        }
+      }
+    }
+  }
+
   const fg = foregroundMask(cv, src, labels, sensitivity);
   const { lineArt, regions, edges } = await timed('lineart', () => lineArtMask(cv, src, labels, fg, sensitivity));
 
